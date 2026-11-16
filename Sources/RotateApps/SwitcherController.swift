@@ -80,9 +80,35 @@ final class SwitcherController {
 
     private func showPanel() {
         guard !windows.isEmpty else { return }
+        panel.targetScreen = activeScreen()
         panel.update(windows: windows, selectedIndex: selectedIndex)
         panel.show()
         isShowing = true
+    }
+
+    /// The display the user is working on: the one holding the focused window, or the one under
+    /// the mouse when no window has focus.
+    private func activeScreen() -> NSScreen? {
+        let screens = NSScreen.screens
+        if let frontID = enumerator.frontmostWindowID,
+           let front = windows.first(where: { $0.id == frontID }),
+           let primaryHeight = screens.first?.frame.height {
+            // CoreGraphics bounds are top-left based on the primary display; AppKit is bottom-left.
+            let cgBounds = front.bounds
+            let bounds = NSRect(x: cgBounds.minX, y: primaryHeight - cgBounds.maxY, width: cgBounds.width, height: cgBounds.height)
+            let best = screens.max { lhs, rhs in
+                area(lhs.frame.intersection(bounds)) < area(rhs.frame.intersection(bounds))
+            }
+            if let best, area(best.frame.intersection(bounds)) > 0 {
+                return best
+            }
+        }
+        let mouse = NSEvent.mouseLocation
+        return screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+    }
+
+    private func area(_ rect: NSRect) -> CGFloat {
+        rect.isNull ? 0 : rect.width * rect.height
     }
 
     private func closePanel() {

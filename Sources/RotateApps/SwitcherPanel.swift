@@ -9,6 +9,14 @@ final class SwitcherPanel: NSPanel {
     private var currentLayout: GridLayout?
     private var currentStyle: ItemStyle?
 
+    /// The display the panel is laid out on. Set per session, because `NSScreen.main` follows this
+    /// app's own (non-existent) key window and lands on whichever display it last saw.
+    var targetScreen: NSScreen?
+    private var targetVisibleFrame: NSRect {
+        let screen = targetScreen ?? NSScreen.main
+        return screen?.visibleFrame ?? screen?.frame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+    }
+
     /// Everything an item view bakes in at creation time; a change here forces new views.
     private struct ItemStyle: Equatable {
         let itemSize: CGFloat
@@ -150,7 +158,7 @@ final class SwitcherPanel: NSPanel {
             return GridLayout(columns: 1, rows: 1, itemSize: settings.itemSize, width: settings.itemSize + 24, height: SwitcherItemView.itemHeight(for: settings.itemSize) + 24)
         }
 
-        let visibleFrame = NSScreen.main?.visibleFrame ?? NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+        let visibleFrame = targetVisibleFrame
         let maxWidth = visibleFrame.width * 0.92
         let maxHeight = visibleFrame.height * 0.84
         let gap: CGFloat = 10
@@ -182,7 +190,7 @@ final class SwitcherPanel: NSPanel {
     }
 
     private func centerOnScreen() {
-        let visibleFrame = NSScreen.main?.visibleFrame ?? NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+        let visibleFrame = targetVisibleFrame
         let origin = NSPoint(
             x: visibleFrame.midX - frame.width / 2,
             y: visibleFrame.midY - frame.height / 2
