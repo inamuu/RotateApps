@@ -30,28 +30,29 @@ enum SwitcherTheme: String, CaseIterable {
     var accentColor: NSColor {
         switch self {
         case .system: return .controlAccentColor
-        case .blue: return NSColor(calibratedRed: 0.00, green: 0.48, blue: 1.00, alpha: 1)
-        case .graphite: return NSColor(calibratedRed: 0.95, green: 0.96, blue: 0.98, alpha: 1)
-        case .green: return NSColor(calibratedRed: 0.00, green: 0.80, blue: 0.40, alpha: 1)
-        case .rose: return NSColor(calibratedRed: 1.00, green: 0.22, blue: 0.45, alpha: 1)
+        case .blue: return NSColor(srgbRed: 0.00, green: 0.38, blue: 1.00, alpha: 1)
+        case .graphite: return NSColor(srgbRed: 0.95, green: 0.96, blue: 0.98, alpha: 1)
+        case .green: return NSColor(srgbRed: 0.00, green: 0.56, blue: 0.24, alpha: 1)
+        case .rose: return NSColor(srgbRed: 0.93, green: 0.00, blue: 0.36, alpha: 1)
         }
     }
 
+    /// Resting cards stay neutral in every theme, so the filled card can only be the selection.
     var cardColor: NSColor {
-        switch self {
-        case .system: return NSColor.windowBackgroundColor.withAlphaComponent(0.24)
-        case .blue: return NSColor(calibratedRed: 0.07, green: 0.12, blue: 0.20, alpha: 0.42)
-        case .graphite: return NSColor(calibratedRed: 0.13, green: 0.14, blue: 0.16, alpha: 0.42)
-        case .green: return NSColor(calibratedRed: 0.06, green: 0.16, blue: 0.12, alpha: 0.42)
-        case .rose: return NSColor(calibratedRed: 0.18, green: 0.08, blue: 0.12, alpha: 0.42)
-        }
+        NSColor(srgbRed: 0.17, green: 0.18, blue: 0.20, alpha: 1)
     }
 
     var thumbnailColor: NSColor {
-        switch self {
-        case .system: return NSColor.black.withAlphaComponent(0.18)
-        default: return accentColor.withAlphaComponent(0.16)
-        }
+        NSColor.black.withAlphaComponent(0.30)
+    }
+}
+
+extension NSColor {
+    /// Black or white, whichever stays readable on top of this colour.
+    var readableTextColor: NSColor {
+        let rgb = usingColorSpace(.sRGB) ?? self
+        let luminance = 0.299 * rgb.redComponent + 0.587 * rgb.greenComponent + 0.114 * rgb.blueComponent
+        return luminance > 0.6 ? .black : .white
     }
 }
 

@@ -62,7 +62,7 @@ final class SwitcherPanel: NSPanel {
 
     /// Item views are reused by window ID: a refresh that only changes labels or badges touches
     /// nothing else, and only a change in membership or geometry re-lays the grid.
-    func update(windows: [WindowInfo], selectedIndex: Int) {
+    func update(windows: [WindowInfo], selectedIndex: Int, activeWindowID: CGWindowID?) {
         let ids = windows.map(\.id)
         let layout = gridLayout(itemCount: windows.count)
         let style = ItemStyle(itemSize: layout.itemSize, showThumbnails: settings.showThumbnails, theme: settings.theme)
@@ -119,6 +119,7 @@ final class SwitcherPanel: NSPanel {
 
         for (index, item) in itemViews.enumerated() {
             item.isSelected = index == selectedIndex
+            item.isActiveWindow = item.windowInfo.id == activeWindowID
         }
     }
 

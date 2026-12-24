@@ -39,7 +39,7 @@ final class SwitcherController {
             refreshAfterResolvingDetails()
         } else {
             selectedIndex = nextSelection(direction: direction)
-            panel.update(windows: windows, selectedIndex: selectedIndex)
+            panel.update(windows: windows, selectedIndex: selectedIndex, activeWindowID: enumerator.frontmostWindowID)
         }
     }
 
@@ -63,7 +63,7 @@ final class SwitcherController {
             self.windows = merged
             self.selectedIndex = selectedWindowID.flatMap { id in merged.firstIndex { $0.id == id } }
                 ?? min(self.selectedIndex, merged.count - 1)
-            self.panel.update(windows: merged, selectedIndex: self.selectedIndex)
+            self.panel.update(windows: merged, selectedIndex: self.selectedIndex, activeWindowID: self.enumerator.frontmostWindowID)
         }
     }
 
@@ -81,7 +81,7 @@ final class SwitcherController {
     private func showPanel() {
         guard !windows.isEmpty else { return }
         panel.targetScreen = activeScreen()
-        panel.update(windows: windows, selectedIndex: selectedIndex)
+        panel.update(windows: windows, selectedIndex: selectedIndex, activeWindowID: enumerator.frontmostWindowID)
         panel.refreshThumbnails(selectedIndex: selectedIndex)
         panel.show()
         isShowing = true

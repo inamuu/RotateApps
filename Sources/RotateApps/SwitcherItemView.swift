@@ -48,6 +48,11 @@ final class SwitcherItemView: NSView {
         didSet { updateSelection() }
     }
 
+    /// The window that had focus when the switcher opened.
+    var isActiveWindow: Bool = false {
+        didSet { activeBadge.isHidden = !isActiveWindow }
+    }
+
     private(set) var windowInfo: WindowInfo
 
     private let imageView = NSImageView()
@@ -55,6 +60,7 @@ final class SwitcherItemView: NSView {
     private let appLabel = NSTextField(labelWithString: "")
     private let profileBadge = ProfileBadgeView()
     private let profileStripe = NSView()
+    private let activeBadge = ProfileBadgeView()
     private let headerRow = NSStackView()
     private let size: CGFloat
     private let showThumbnail: Bool
@@ -89,7 +95,6 @@ final class SwitcherItemView: NSView {
     private func setup() {
         wantsLayer = true
         layer?.cornerRadius = 8
-        layer?.borderWidth = 2
         layer?.masksToBounds = true
 
         profileStripe.wantsLayer = true
@@ -102,7 +107,6 @@ final class SwitcherItemView: NSView {
         imageView.layer?.masksToBounds = true
         imageView.layer?.backgroundColor = theme.thumbnailColor.cgColor
 
-        appLabel.textColor = .labelColor
         appLabel.lineBreakMode = .byTruncatingTail
         appLabel.maximumNumberOfLines = 1
         appLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -118,7 +122,6 @@ final class SwitcherItemView: NSView {
         headerRow.addArrangedSubview(appLabel)
 
         titleLabel.font = .systemFont(ofSize: 13)
-        titleLabel.textColor = .secondaryLabelColor
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.maximumNumberOfLines = 1
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -127,6 +130,15 @@ final class SwitcherItemView: NSView {
         addSubview(imageView)
         addSubview(headerRow)
         addSubview(titleLabel)
+
+        // Marked with a label instead of a colour: colour is reserved for the selection.
+        // Black with a white outline stays visible on both light and dark thumbnails.
+        activeBadge.configure(text: "Active", color: .black)
+        activeBadge.layer?.borderColor = NSColor.white.cgColor
+        activeBadge.layer?.borderWidth = 1.5
+        activeBadge.translatesAutoresizingMaskIntoConstraints = false
+        activeBadge.isHidden = true
+        addSubview(activeBadge)
 
         NSLayoutConstraint.activate([
             widthAnchor.constraint(equalToConstant: size),
@@ -146,6 +158,8 @@ final class SwitcherItemView: NSView {
             imageView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 9),
             imageView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -7),
             imageView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 7),
+            activeBadge.leadingAnchor.constraint(equalTo: imageView.leadingAnchor, constant: 6),
+            activeBadge.topAnchor.constraint(equalTo: imageView.topAnchor, constant: 6),
             imageView.heightAnchor.constraint(equalToConstant: Self.thumbnailHeight(for: size))
         ])
     }
@@ -157,7 +171,6 @@ final class SwitcherItemView: NSView {
         // app name keeps its usual weight.
         appLabel.stringValue = window.ownerName
         appLabel.font = .systemFont(ofSize: profileColor == nil ? 16 : 12, weight: .semibold)
-        appLabel.textColor = profileColor == nil ? .labelColor : .secondaryLabelColor
 
         profileBadge.isHidden = profileColor == nil
         if let profileName = window.profileName, let profileColor {
@@ -187,12 +200,16 @@ final class SwitcherItemView: NSView {
         return segments[..<browserIndex].joined(separator: " - ")
     }
 
+    /// The selection is the only card filled with a colour. Profile colours stay on the badge and
+    /// the stripe, because a tinted card is too easily read as selected.
     private func updateSelection() {
-        let profileColor = windowInfo.profileName.map(ProfilePalette.color(for:))
-        layer?.borderColor = isSelected ? theme.accentColor.cgColor : NSColor.clear.cgColor
-        layer?.borderWidth = isSelected ? 5 : 2
-        let restingColor = profileColor?.withAlphaComponent(0.30) ?? theme.cardColor
-        layer?.backgroundColor = (isSelected ? theme.accentColor.withAlphaComponent(0.40) : restingColor).cgColor
+        let fill = isSelected ? theme.accentColor : theme.cardColor
+        let text = fill.readableTextColor
+        layer?.backgroundColor = fill.cgColor
+        layer?.borderColor = NSColor.white.cgColor
+        layer?.borderWidth = isSelected ? 3 : 0
+        appLabel.textColor = text
+        titleLabel.textColor = text.withAlphaComponent(isSelected ? 0.95 : 0.75)
     }
 
     /// The cached thumbnail (or the app icon) is shown at once; a fresh capture replaces it when
@@ -243,9 +260,6 @@ final class ProfileBadgeView: NSView {
     func configure(text: String, color: NSColor) {
         label.stringValue = text
         layer?.backgroundColor = color.cgColor
-        // White text washes out on light fills such as yellow.
-        let rgb = color.usingColorSpace(.sRGB) ?? color
-        let luminance = 0.299 * rgb.redComponent + 0.587 * rgb.greenComponent + 0.114 * rgb.blueComponent
-        label.textColor = luminance > 0.6 ? .black : .white
+        label.textColor = color.readableTextColor
     }
 }
