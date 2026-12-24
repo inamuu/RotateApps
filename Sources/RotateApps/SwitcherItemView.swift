@@ -44,9 +44,6 @@ final class SwitcherItemView: NSView {
         max(48, size * 0.52)
     }
 
-    /// How old a cached thumbnail may be before the switcher re-captures it in the background.
-    private static let thumbnailMaxAge: TimeInterval = 2
-
     var isSelected: Bool = false {
         didSet { updateSelection() }
     }
@@ -81,8 +78,8 @@ final class SwitcherItemView: NSView {
         NSSize(width: size, height: Self.itemHeight(for: size))
     }
 
-    /// Refreshes labels and badge in place. The thumbnail is only reloaded when the view now
-    /// represents a different window.
+    /// Refreshes labels and badge in place. This runs on every key press, so the thumbnail is only
+    /// reloaded for a different window; `refreshThumbnail` covers the start of a session.
     func update(window: WindowInfo) {
         let isNewWindow = window.id != windowInfo.id
         windowInfo = window
@@ -174,9 +171,7 @@ final class SwitcherItemView: NSView {
 
         if isNewWindow {
             imageView.image = window.appIcon
-            if showThumbnail {
-                loadThumbnail()
-            }
+            refreshThumbnail()
         }
         updateSelection()
     }
@@ -202,15 +197,17 @@ final class SwitcherItemView: NSView {
 
     /// The cached thumbnail (or the app icon) is shown at once; a fresh capture replaces it when
     /// the WindowServer delivers one, so building the panel never waits on screen capture.
-    private func loadThumbnail() {
+    /// Views outlive a session, so this has to be called again whenever the switcher opens.
+    func refreshThumbnail() {
+        guard showThumbnail else { return }
         let windowID = windowInfo.id
         let cache = ThumbnailCache.shared
         if let cached = cache.cachedImage(for: windowID) {
             imageView.image = cached
         }
-        cache.refresh(windowID: windowID, maxAge: Self.thumbnailMaxAge) { [weak self] image in
+        cache.refresh(windowID: windowID, maxAge: 0) { [weak self] image in
             guard let self, self.windowInfo.id == windowID else { return }
-            self.imageView.image = image
+            self.imageView.image = image ?? self.windowInfo.appIcon
         }
     }
 }

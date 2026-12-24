@@ -5,9 +5,9 @@ import ApplicationServices
 private func AXUIElementGetWindowID(_ element: AXUIElement, _ identifier: UnsafeMutablePointer<CGWindowID>) -> AXError
 
 final class SwitcherController {
-    /// Thumbnails older than this are re-captured during a warm-up. Sessions themselves refresh
-    /// more eagerly (see `SwitcherItemView`), so this only bounds how stale the first frame can be.
-    private static let warmUpThumbnailMaxAge: TimeInterval = 30
+    /// Thumbnails older than this are re-captured during a warm-up, i.e. after every app switch.
+    /// Sessions always re-capture, so this only bounds how stale their very first frame can be.
+    private static let warmUpThumbnailMaxAge: TimeInterval = 2
 
     private let settings: SettingsStore
     private let enumerator = WindowEnumerator()
@@ -82,6 +82,7 @@ final class SwitcherController {
         guard !windows.isEmpty else { return }
         panel.targetScreen = activeScreen()
         panel.update(windows: windows, selectedIndex: selectedIndex)
+        panel.refreshThumbnails(selectedIndex: selectedIndex)
         panel.show()
         isShowing = true
     }

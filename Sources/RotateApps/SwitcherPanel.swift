@@ -122,6 +122,16 @@ final class SwitcherPanel: NSPanel {
         }
     }
 
+    /// Re-captures every visible window, the selected one first because that is where the user looks.
+    func refreshThumbnails(selectedIndex: Int) {
+        if itemViews.indices.contains(selectedIndex) {
+            itemViews[selectedIndex].refreshThumbnail()
+        }
+        for (index, item) in itemViews.enumerated() where index != selectedIndex {
+            item.refreshThumbnail()
+        }
+    }
+
     private func setupContent() {
         let root = NSVisualEffectView()
         root.material = .hudWindow

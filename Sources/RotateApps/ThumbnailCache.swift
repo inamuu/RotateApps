@@ -20,7 +20,7 @@ final class ThumbnailCache {
 
     private let lock = NSLock()
     private var entries: [CGWindowID: Entry] = [:]
-    private var inFlight: [CGWindowID: [(NSImage) -> Void]] = [:]
+    private var inFlight: [CGWindowID: [(NSImage?) -> Void]] = [:]
     private let queue: OperationQueue = {
         let queue = OperationQueue()
         queue.name = "RotateApps.thumbnails"
@@ -36,8 +36,9 @@ final class ThumbnailCache {
     }
 
     /// Captures `windowID` unless a thumbnail newer than `maxAge` is already stored. `completion`
-    /// runs on the main thread only when a new capture succeeded.
-    func refresh(windowID: CGWindowID, maxAge: TimeInterval, completion: ((NSImage) -> Void)? = nil) {
+    /// runs on the main thread once a new capture finished, with nil when it failed; the outdated
+    /// thumbnail is dropped in that case so it cannot be mistaken for the current contents.
+    func refresh(windowID: CGWindowID, maxAge: TimeInterval, completion: ((NSImage?) -> Void)? = nil) {
         lock.lock()
         if let entry = entries[windowID], Date().timeIntervalSince(entry.capturedAt) < maxAge {
             lock.unlock()
@@ -58,12 +59,10 @@ final class ThumbnailCache {
 
             self.lock.lock()
             let waiting = self.inFlight.removeValue(forKey: windowID) ?? []
-            if let image {
-                self.entries[windowID] = Entry(image: image, capturedAt: Date())
-            }
+            self.entries[windowID] = image.map { Entry(image: $0, capturedAt: Date()) }
             self.lock.unlock()
 
-            guard let image, !waiting.isEmpty else { return }
+            guard !waiting.isEmpty else { return }
             DispatchQueue.main.async {
                 waiting.forEach { $0(image) }
             }
