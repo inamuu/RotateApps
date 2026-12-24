@@ -70,6 +70,9 @@ final class SwitcherPanel: NSPanel {
         if style != currentStyle {
             itemViewsByWindowID.removeAll()
             currentStyle = style
+            // The grid still holds the old views. Without a rebuild they would stay on screen,
+            // with the old theme and a selection that no longer moves.
+            currentLayout = nil
         }
 
         var views: [SwitcherItemView] = []

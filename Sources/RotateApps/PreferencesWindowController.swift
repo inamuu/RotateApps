@@ -1,7 +1,7 @@
 import AppKit
 import Carbon
 
-final class PreferencesWindowController: NSWindowController {
+final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     private let settings: SettingsStore
     private weak var hotKeyController: HotKeyController?
     private let hotKeyButton = NSButton(title: "", target: nil, action: nil)
@@ -11,8 +11,9 @@ final class PreferencesWindowController: NSWindowController {
     private let sizeValueLabel = NSTextField(labelWithString: "")
     private let themePopup = NSPopUpButton()
     private let thumbnailCheck = NSButton(checkboxWithTitle: "Show window thumbnails", target: nil, action: nil)
-    private let saveButton = NSButton(title: "Save Settings", target: nil, action: nil)
+    private let saveButton = NSButton(title: PreferencesWindowController.saveTitle, target: nil, action: nil)
     private let revertButton = NSButton(title: "Revert", target: nil, action: nil)
+    private static let saveTitle = "Save Settings"
     private var localKeyMonitor: Any?
     private var isRecordingShortcut = false
     private var pendingHotKey: HotKey
@@ -35,7 +36,16 @@ final class PreferencesWindowController: NSWindowController {
         )
         window.title = "RotateApps Preferences"
         super.init(window: window)
+        window.delegate = self
         setup()
+        updateActionButtons()
+    }
+
+    /// The recording monitor swallows every key press, so it must not outlive the window.
+    func windowWillClose(_ notification: Notification) {
+        stopRecordingShortcut()
+        hotKeyButton.title = pendingHotKey.displayName
+        saveButton.title = Self.saveTitle
     }
 
     required init?(coder: NSCoder) {
@@ -155,6 +165,7 @@ final class PreferencesWindowController: NSWindowController {
         pendingHotKey = HotKey(keyCode: UInt32(event.keyCode), carbonModifiers: carbonModifiers, displayName: displayName)
         hotKeyButton.title = displayName
         stopRecordingShortcut()
+        updateActionButtons()
     }
 
     @objc private func useCommandTab() {
@@ -171,6 +182,7 @@ final class PreferencesWindowController: NSWindowController {
     private func applyShortcut(_ hotKey: HotKey) {
         pendingHotKey = hotKey
         hotKeyButton.title = hotKey.displayName
+        updateActionButtons()
     }
 
     private func stopRecordingShortcut() {
@@ -184,16 +196,19 @@ final class PreferencesWindowController: NSWindowController {
     @objc private func sizeChanged() {
         pendingItemSize = CGFloat(sizeSlider.doubleValue)
         updateSizeValueLabel()
+        updateActionButtons()
     }
 
     @objc private func thumbnailChanged() {
         pendingShowThumbnails = thumbnailCheck.state == .on
+        updateActionButtons()
     }
 
     @objc private func themeChanged() {
         guard let rawValue = themePopup.selectedItem?.representedObject as? String,
               let theme = SwitcherTheme(rawValue: rawValue) else { return }
         pendingTheme = theme
+        updateActionButtons()
     }
 
     @objc private func saveSettings() {
@@ -210,6 +225,9 @@ final class PreferencesWindowController: NSWindowController {
         if settings.hotKey != pendingHotKey {
             settings.hotKey = pendingHotKey
         }
+        hotKeyButton.title = pendingHotKey.displayName
+        updateActionButtons()
+        saveButton.title = "Saved"
     }
 
     @objc private func revertSettings() {
@@ -223,6 +241,18 @@ final class PreferencesWindowController: NSWindowController {
         updateSizeValueLabel()
         thumbnailCheck.state = pendingShowThumbnails ? .on : .off
         themePopup.selectItem(withTitle: pendingTheme.displayName)
+        updateActionButtons()
+    }
+
+    /// Both buttons are only enabled while there is something to save, so a click visibly works.
+    private func updateActionButtons() {
+        let hasChanges = settings.hotKey != pendingHotKey
+            || settings.itemSize != pendingItemSize
+            || settings.showThumbnails != pendingShowThumbnails
+            || settings.theme != pendingTheme
+        saveButton.title = Self.saveTitle
+        saveButton.isEnabled = hasChanges
+        revertButton.isEnabled = hasChanges
     }
 
     private func updateSizeValueLabel() {
