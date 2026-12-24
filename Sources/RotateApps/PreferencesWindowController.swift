@@ -41,6 +41,25 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         updateActionButtons()
     }
 
+    override func showWindow(_ sender: Any?) {
+        if let window, !window.isVisible {
+            centerOnActiveScreen(window)
+        }
+        super.showWindow(sender)
+    }
+
+    /// Centres on the display under the mouse, which is where the menu bar item was clicked.
+    private func centerOnActiveScreen(_ window: NSWindow) {
+        window.layoutIfNeeded()
+        let mouse = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main else {
+            window.center()
+            return
+        }
+        let area = screen.visibleFrame
+        window.setFrameOrigin(NSPoint(x: area.midX - window.frame.width / 2, y: area.midY - window.frame.height / 2))
+    }
+
     /// The recording monitor swallows every key press, so it must not outlive the window.
     func windowWillClose(_ notification: Notification) {
         stopRecordingShortcut()
