@@ -30,6 +30,9 @@ if [ -e "$INSTALLED_APP" ]; then
     mv "$INSTALLED_APP" "$HOME/.Trash/RotateApps-$(date +%Y%m%d%H%M%S).app"
 fi
 cp -R "$BUILT_APP" "$INSTALLED_APP"
+# Re-register the app so Finder and System Settings pick up a changed icon.
+touch "$INSTALLED_APP"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$INSTALLED_APP" || true
 
 open "$INSTALLED_APP"
 echo "Installed and launched $INSTALLED_APP"

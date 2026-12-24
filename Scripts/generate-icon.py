@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import os
 import struct
+import subprocess
 import zlib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -40,8 +41,34 @@ def line_alpha(px, py, ax, ay, bx, by, thickness):
 
 def draw_icon(size):
     if size <= 64:
-        return draw_small_icon(size)
+        # Same artwork as the large sizes, with heavier arrows so they survive the reduction.
+        return downsample(render(size * 8, stroke=104), 8)
+    return render(size, stroke=66)
 
+
+def downsample(pixels, factor):
+    """Averages factor x factor blocks, weighting colours by alpha."""
+    size = len(pixels) // factor
+    result = []
+    for y in range(size):
+        row = []
+        for x in range(size):
+            block = [
+                pixels[y * factor + j][x * factor + i]
+                for j in range(factor)
+                for i in range(factor)
+            ]
+            alpha = sum(p[3] for p in block)
+            if alpha == 0:
+                row.append((0, 0, 0, 0))
+                continue
+            rgb = [round(sum(p[c] * p[3] for p in block) / alpha) for c in range(3)]
+            row.append((*rgb, round(alpha / len(block))))
+        result.append(row)
+    return result
+
+
+def render(size, stroke):
     scale = size / 1024
     pixels = []
     bg = (35, 39, 47, 255)
@@ -65,61 +92,19 @@ def draw_icon(size):
                 color = blend(color, (255, 255, 255, 72), front_alpha)
 
             arrow1 = max(
-                line_alpha(sx, sy, 290, 704, 734, 704, 66),
-                line_alpha(sx, sy, 650, 604, 738, 704, 66),
-                line_alpha(sx, sy, 650, 804, 738, 704, 66),
+                line_alpha(sx, sy, 290, 704, 734, 704, stroke),
+                line_alpha(sx, sy, 650, 604, 738, 704, stroke),
+                line_alpha(sx, sy, 650, 804, 738, 704, stroke),
             )
             arrow2 = max(
-                line_alpha(sx, sy, 734, 320, 290, 320, 66),
-                line_alpha(sx, sy, 374, 220, 286, 320, 66),
-                line_alpha(sx, sy, 374, 420, 286, 320, 66),
+                line_alpha(sx, sy, 734, 320, 290, 320, stroke),
+                line_alpha(sx, sy, 374, 220, 286, 320, stroke),
+                line_alpha(sx, sy, 374, 420, 286, 320, stroke),
             )
             if arrow1 > 0:
                 color = blend(color, accent, arrow1)
             if arrow2 > 0:
                 color = blend(color, white, arrow2)
-
-            row.append(color)
-        pixels.append(row)
-    return pixels
-
-
-def draw_small_icon(size):
-    pixels = []
-    bg = (38, 43, 52, 255)
-    accent = (80, 155, 245, 255)
-    white = (244, 247, 251, 255)
-    shadow = (24, 28, 36, 255)
-
-    for y in range(size):
-        row = []
-        for x in range(size):
-            color = bg
-
-            margin = max(2, round(size * 0.13))
-            top = round(size * 0.28)
-            card_h = max(5, round(size * 0.34))
-            if margin <= x < size - margin and top <= y < top + card_h:
-                color = white
-
-            back_offset = max(1, round(size * 0.10))
-            if margin + back_offset <= x < size - margin + back_offset and top - back_offset <= y < top + card_h - back_offset:
-                color = blend(color, (226, 233, 242, 255), 0.55)
-
-            y_mid = round(size * 0.68)
-            thickness = max(2, round(size * 0.14))
-            if margin <= x <= size - margin and abs(y - y_mid) <= thickness // 2:
-                color = accent
-
-            head = max(3, round(size * 0.22))
-            if size - margin - head <= x <= size - margin:
-                if abs((y - y_mid) - (x - (size - margin - head))) <= thickness:
-                    color = accent
-                if abs((y - y_mid) + (x - (size - margin - head))) <= thickness:
-                    color = accent
-
-            if x < 1 or y < 1 or x >= size - 1 or y >= size - 1:
-                color = shadow
 
             row.append(color)
         pixels.append(row)
@@ -148,39 +133,16 @@ def write_png(path, pixels):
 
 
 def write_icns():
-    chunks = [
-        ("icp4", "icon_16x16.png"),
-        ("ic11", "icon_16x16@2x.png"),
-        ("icp5", "icon_32x32.png"),
-        ("ic12", "icon_32x32@2x.png"),
-        ("icp6", "icon_32x32@2x.png"),
-        ("ic07", "icon_128x128.png"),
-        ("ic13", "icon_128x128@2x.png"),
-        ("ic08", "icon_256x256.png"),
-        ("ic14", "icon_256x256@2x.png"),
-        ("ic09", "icon_512x512.png"),
-        ("ic10", "icon_512x512@2x.png"),
-    ]
-    body = bytearray()
-    for chunk_type, filename in chunks:
-        with open(os.path.join(ICONSET, filename), "rb") as file:
-            data = file.read()
-        body.extend(chunk_type.encode("ascii"))
-        body.extend(struct.pack(">I", len(data) + 8))
-        body.extend(data)
-
-    with open(ICNS, "wb") as file:
-        file.write(b"icns")
-        file.write(struct.pack(">I", len(body) + 8))
-        file.write(body)
+    # The iconset leaves out the 1x 16px and 32px images on purpose. PNG data in those slots is
+    # decoded as garbage, and the raw format iconutil writes there comes out with a discoloured
+    # bottom row. Without them macOS scales down the 2x images, which are stored correctly.
+    subprocess.run(["/usr/bin/iconutil", "-c", "icns", ICONSET, "-o", ICNS], check=True)
 
 
 def main():
     os.makedirs(ICONSET, exist_ok=True)
     names = [
-        (16, "icon_16x16.png"),
         (32, "icon_16x16@2x.png"),
-        (32, "icon_32x32.png"),
         (64, "icon_32x32@2x.png"),
         (128, "icon_128x128.png"),
         (256, "icon_128x128@2x.png"),
