@@ -68,6 +68,8 @@ The workflow builds `RotateApps.app`, packages `.build/RotateApps.zip`, creates 
 
 macOS will ask for Accessibility permission the first time the app starts. This is required to raise and focus a selected window.
 
+Once Accessibility is granted, RotateApps asks for Screen Recording right away; there is no need to quit in between. macOS itself asks to reopen the app after Screen Recording is enabled, because that permission only takes effect on the next launch.
+
 If thumbnails are enabled, macOS may also require Screen Recording permission for window contents to appear. Without that permission, RotateApps falls back to app icons and window titles.
 
 If thumbnails do not appear, open the menu bar item and choose `Request Screen Recording Permission`, then enable RotateApps in System Settings. After rebuilding the app bundle, macOS may treat it as a new app; remove the old RotateApps entry from the Screen Recording permission list and add/enable the rebuilt app again.

@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyController: HotKeyController?
     private var switcherController: SwitcherController?
     private var preferencesWindow: PreferencesWindowController?
+    private let permissionFlow = PermissionFlow()
     private var warmUpWorkItem: DispatchWorkItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -26,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         setupStatusItem()
         hotKeyController.start()
-        Permissions.requestAccessibilityIfNeeded()
+        requestPermissions(needsScreenRecording: settings.showThumbnails && !Permissions.hasScreenRecording)
         observeWindowChanges()
         scheduleWarmUp()
     }
@@ -34,6 +35,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // The symbolic hotkey state persists after the process exits.
         hotKeyController?.restoreNativeAppSwitcher()
+    }
+
+    private func requestPermissions(needsScreenRecording: Bool) {
+        permissionFlow.start(needsScreenRecording: needsScreenRecording) { [weak self] in
+            self?.scheduleWarmUp()
+        }
     }
 
     /// Keeps the Accessibility-backed window details warm so the first press is already accurate.
@@ -99,10 +106,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.informativeText = [
             "Accessibility: \(accessibilityResult)",
             "Screen Recording: \(screenCaptureResult)",
-            "Quit and reopen RotateApps, then request the permissions again."
+            "macOS will now ask for both permissions, one after the other."
         ].joined(separator: "\n")
         alert.addButton(withTitle: "OK")
         alert.runModal()
+        // The process may still report the access it had before the reset, so ask regardless.
+        requestPermissions(needsScreenRecording: true)
     }
 
     private func resetTCC(service: String) -> String {
