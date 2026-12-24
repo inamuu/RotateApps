@@ -22,8 +22,6 @@
     <string>14.0</string>
     <key>LSUIElement</key>
     <true/>
-    <key>NSAppleEventsUsageDescription</key>
-    <string>RotateApps uses macOS accessibility APIs to focus the selected window.</string>
     <key>NSScreenCaptureUsageDescription</key>
     <string>RotateApps can show window thumbnails in the switcher.</string>
 </dict>
