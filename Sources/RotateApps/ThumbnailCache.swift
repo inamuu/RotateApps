@@ -13,6 +13,12 @@ final class ThumbnailCache {
     /// Retina display while keeping every capture cheap to hold and draw.
     static let maxPixelSize: CGFloat = 480
 
+    /// Capturing without permission makes macOS file a Screen Recording request of its own, and only
+    /// the first request of a process brings up the dialog. A background capture would silently use
+    /// it up before `PermissionFlow` gets to ask. The grant only takes effect on the next launch, so
+    /// checking once is enough.
+    private static let canCapture = Permissions.hasScreenRecording
+
     private struct Entry {
         let image: NSImage
         let capturedAt: Date
@@ -39,6 +45,7 @@ final class ThumbnailCache {
     /// runs on the main thread once a new capture finished, with nil when it failed; the outdated
     /// thumbnail is dropped in that case so it cannot be mistaken for the current contents.
     func refresh(windowID: CGWindowID, maxAge: TimeInterval, completion: ((NSImage?) -> Void)? = nil) {
+        guard Self.canCapture else { return }
         lock.lock()
         if let entry = entries[windowID], Date().timeIntervalSince(entry.capturedAt) < maxAge {
             lock.unlock()

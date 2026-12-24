@@ -106,12 +106,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.informativeText = [
             "Accessibility: \(accessibilityResult)",
             "Screen Recording: \(screenCaptureResult)",
-            "macOS will now ask for both permissions, one after the other."
+            "RotateApps will reopen and ask for both permissions, one after the other."
         ].joined(separator: "\n")
         alert.addButton(withTitle: "OK")
         alert.runModal()
-        // The process may still report the access it had before the reset, so ask regardless.
-        requestPermissions(needsScreenRecording: true)
+        relaunch()
+    }
+
+    /// macOS shows the Screen Recording dialog only once per process, so asking again after a reset
+    /// needs a fresh one. The helper waits for this process to exit before opening the app.
+    private func relaunch() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = [
+            "-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$2\"",
+            "relaunch", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath
+        ]
+        do {
+            try process.run()
+            NSApp.terminate(nil)
+        } catch {
+            NSLog("RotateApps could not relaunch: \(error)")
+        }
     }
 
     private func resetTCC(service: String) -> String {
